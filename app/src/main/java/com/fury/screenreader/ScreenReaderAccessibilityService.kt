@@ -81,7 +81,7 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
                 null
             }
         }
-        if (targetRoot != null) {
+        return if (targetRoot != null) {
             activeRoot?.recycle()
             targetRoot
         } else {

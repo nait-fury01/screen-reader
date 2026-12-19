@@ -45,7 +45,6 @@ object ScreenCopyStrategyCatalog {
             titleMarkers = listOf("Confirm", "Pay to Buy Goods"),
             fieldsInPriorityOrder = listOf(
                 PriorityField(label = "Pay to"),
-                PriorityField(label = "Till Number:"),
                 PriorityField(label = "Amount"),
                 PriorityField(label = "Transaction cost"),
             ),
@@ -65,7 +64,7 @@ object ScreenCopyStrategyCatalog {
             packageName = BETTER_APP_PACKAGE,
             titleMarkers = listOf("Confirm", "Pay to Paybill"),
             fieldsInPriorityOrder = listOf(
-                PriorityField(label = "Paybill number"),
+                PriorityField(label = "Account name"),
                 PriorityField(label = "Account number"),
                 PriorityField(label = "Amount"),
                 PriorityField(label = "Transaction cost"),
@@ -109,7 +108,7 @@ object ScreenCopyStrategyCatalog {
                 value?.let { label to it }
             }.firstOrNull() ?: return null
 
-            selectedNodes += labelAndValue.first.text
+            // Keep the static label only as a selector; copy the dynamic text after it.
             selectedNodes += labelAndValue.second.text
         }
 
