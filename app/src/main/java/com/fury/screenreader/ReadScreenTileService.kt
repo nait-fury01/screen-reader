@@ -14,7 +14,11 @@ class ReadScreenTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        when (ScreenReaderAccessibilityService.requestCopyNow()) {
+        when (
+            ScreenReaderAccessibilityService.requestCopyNow(
+                ScreenReaderAccessibilityService.CopyTrigger.QUICK_SETTINGS_TILE,
+            )
+        ) {
             ScreenReaderAccessibilityService.CopyRequestResult.COPIED,
             ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT,
             ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE -> Unit

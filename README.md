@@ -9,6 +9,8 @@ A small Android app that copies text exposed by the active screen's accessibilit
 3. Add the **Copy screen** Quick Settings tile. Android 13 and newer can show the add-tile prompt from the app; on older versions, add it from Quick Settings edit mode.
 4. Open the app or screen whose text you want to copy, then tap **Copy screen** in Quick Settings.
 
+On Android 8.0 and newer with a software navigation button available, you can also invoke the service using the system **Accessibility button**. The Accessibility button and Quick Settings tile show a confirmation toast with the number of copied items or the reason copying failed. The in-app button shows the status in the app.
+
 The app also has a button to copy its current screen and an optional **Debug node bounds** overlay. The overlay draws outlines and labels for nodes the service can inspect.
 
 For Better App confirmation screens, the service recognizes the package, confirmation heading, screen title, static row labels, and supplied view IDs from the research dumps. It uses each static label to find the dynamic value in the same row, without using the value text as a selector. Priorities are: mobile money — **Send to**, **Amount**, **Transaction cost**; Buy Goods — **Pay to**, **Amount**, **Transaction cost**; Pochi — **Send to**, **Amount**, **Transaction cost**; Paybill — **Account name**, **Account number**, **Amount**, **Transaction cost**. Only the text after each label is copied, with each value as its own clipboard item in priority order. Other screens copy each visible accessible text node as its own clipboard item.
@@ -18,6 +20,8 @@ For Better App confirmation screens, the service recognizes the package, confirm
 The only special access is the user-enabled AccessibilityService. Android requires that approval in system settings. The service copies a screen only after a button or tile request. When the debug overlay is enabled, it refreshes node outlines after accessibility changes, but it does not copy automatically. The app does not store or send screen text. Requested text is written to the system clipboard when the service is triggered; copied text is marked sensitive in the clipboard description on Android 13 and newer.
 
 The service walks every visible node in the active accessibility subtree in depth-first order and collects its text, content description, state description, and editable-field hint where available. Apps that do not expose useful accessibility nodes, including some custom-rendered screens, will provide little or no text.
+
+For debugging, filter Logcat with `ScreenTextCopier`, for example `adb logcat -s ScreenTextCopier`. Logs record the trigger, active package, strategy, node and item counts, and copy result. They do not include copied text values.
 
 ## Project and build workflow
 

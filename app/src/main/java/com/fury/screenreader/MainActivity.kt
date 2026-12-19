@@ -75,9 +75,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun copyScreen() {
-        message = when (ScreenReaderAccessibilityService.requestCopyNow()) {
+        message = when (
+            ScreenReaderAccessibilityService.requestCopyNow(
+                ScreenReaderAccessibilityService.CopyTrigger.APP_BUTTON,
+            )
+        ) {
             ScreenReaderAccessibilityService.CopyRequestResult.COPIED ->
-                "Screen text copied as separate clipboard items."
+                "Copied separate text items to the clipboard."
             ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT ->
                 getString(R.string.no_copyable_text)
             ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE ->
@@ -173,7 +177,7 @@ private fun ScreenTextCopierHome(
                     },
                 )
                 Text(
-                    "Android requires you to turn this service on in Settings. It copies text only when you press the copy button or use the tile.",
+                    "Android requires you to turn this service on in Settings. Copy with the in-app button, the Copy screen tile, or the system Accessibility button when available.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
