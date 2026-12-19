@@ -14,11 +14,12 @@ class ReadScreenTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        when (ScreenReaderAccessibilityService.requestReadNow()) {
-            ScreenReaderAccessibilityService.ReadRequestResult.SPOKEN,
-            ScreenReaderAccessibilityService.ReadRequestResult.NO_ACCESSIBLE_TEXT -> Unit
+        when (ScreenReaderAccessibilityService.requestCopyNow()) {
+            ScreenReaderAccessibilityService.CopyRequestResult.COPIED,
+            ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT,
+            ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE -> Unit
 
-            ScreenReaderAccessibilityService.ReadRequestResult.SERVICE_UNAVAILABLE -> openSetup()
+            ScreenReaderAccessibilityService.CopyRequestResult.SERVICE_UNAVAILABLE -> openSetup()
         }
     }
 
@@ -29,9 +30,9 @@ class ReadScreenTileService : TileService() {
         tile.label = getString(R.string.tile_label)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.contentDescription = if (enabled) {
-                "Read visible screen text"
+                "Copy visible screen text; use prioritized payment details when recognized"
             } else {
-                "Enable Screen Reader in Accessibility settings first"
+                "Enable Screen Text Copier in Accessibility settings first"
             }
         }
         tile.updateTile()

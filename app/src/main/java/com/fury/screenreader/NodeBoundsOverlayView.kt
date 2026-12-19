@@ -49,7 +49,7 @@ class NodeBoundsOverlayView(context: Context) : View(context) {
 
             canvas.drawRect(RectF(left, top, right, bottom), outlinePaint)
 
-            val description = node.spokenText.ifBlank {
+            val description = node.accessibleText.ifBlank {
                 node.resourceId?.substringAfterLast('/') ?: node.className.substringAfterLast('.')
             }.take(36)
             val label = "${index + 1}: $description"

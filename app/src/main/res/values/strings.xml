@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">Screen Reader</string>
-  <string name="tile_label">Read screen</string>
-  <string name="accessibility_service_description">Reads visible text from the active screen when you request it.</string>
-  <string name="accessibility_service_summary">Reads the active screen on demand. Text is processed on this device and is not saved by this app.</string>
-  <string name="no_accessible_text">No accessible text was found on this screen.</string>
+  <string name="app_name">Screen Text Copier</string>
+  <string name="tile_label">Copy screen</string>
+  <string name="accessibility_service_description">Copies visible text from the active screen when you request it.</string>
+  <string name="accessibility_service_summary">Copies selected text from the active screen on demand. Text is processed on this device and is not saved by this app.</string>
+  <string name="no_copyable_text">No accessible text was found to copy on this screen.</string>
 </resources>
 

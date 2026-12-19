@@ -1,21 +1,23 @@
-# Screen Reader
+# Screen Text Copier
 
-A small Android app that reads text exposed by the active screen's accessibility tree. It uses Android's accessibility nodes, not screenshots or OCR.
+A small Android app that copies text exposed by the active screen's accessibility tree. It uses Android's accessibility nodes, not screenshots or OCR, and has no text-to-speech feature.
 
 ## Use it
 
-1. Install the debug APK and open Screen Reader.
-2. Open Accessibility settings from the app and enable the Screen Reader service.
-3. Add the **Read screen** Quick Settings tile. Android 13 and newer can show the add-tile prompt from the app; on older versions, add it from Quick Settings edit mode.
-4. Open the app or screen you want read and tap **Read screen** in Quick Settings.
+1. Install the debug APK and open Screen Text Copier.
+2. Open Accessibility settings from the app and enable the Screen Text Copier service.
+3. Add the **Copy screen** Quick Settings tile. Android 13 and newer can show the add-tile prompt from the app; on older versions, add it from Quick Settings edit mode.
+4. Open the app or screen whose text you want to copy, then tap **Copy screen** in Quick Settings.
 
-The app also has a button to read its current screen and an optional **Debug node bounds** overlay. The overlay draws outlines and labels for nodes the service can inspect.
+The app also has a button to copy its current screen and an optional **Debug node bounds** overlay. The overlay draws outlines and labels for nodes the service can inspect.
+
+For Better App confirmation screens, the service recognizes the package, confirmation heading, screen title, static row labels, and supplied view IDs from the research dumps. It reads each dynamic value from the same row as its static label, without using the value text as a selector. Priorities are: mobile money — **Send to**, **Amount**, **Transaction cost**; Buy Goods — **Pay to**, **Till Number:**, **Amount**, **Transaction cost**; Pochi — **Send to**, **Amount**, **Transaction cost**; Paybill — **Paybill number**, **Account number**, **Amount**, **Transaction cost**. On a recognized confirmation screen, each selected label and value is copied as its own clipboard item in priority order. Other screens copy each visible accessible text node as its own clipboard item.
 
 ## Permissions and data
 
-The only special access is the user-enabled AccessibilityService. Android requires that approval in system settings. In normal mode, the service reads the active window only after a button or tile request. When the debug overlay is enabled, it also refreshes node outlines after accessibility changes, but it does not speak automatically. Screen text is not saved or sent by this app. Speech uses the device's selected text-to-speech engine, whose own behavior depends on the user's settings.
+The only special access is the user-enabled AccessibilityService. Android requires that approval in system settings. The service copies a screen only after a button or tile request. When the debug overlay is enabled, it refreshes node outlines after accessibility changes, but it does not copy automatically. The app does not store or send screen text. Requested text is written to the system clipboard when the service is triggered; copied text is marked sensitive in the clipboard description on Android 13 and newer.
 
-The service walks every visible node in the active accessibility subtree in depth-first order and reads its text, content description, state description, and editable-field hint where available. Apps that do not expose useful accessibility nodes, including some custom-rendered screens, will provide little or no text. Add target-specific adapters after selecting the apps or screens that need them. Selector scripting is not part of this first version.
+The service walks every visible node in the active accessibility subtree in depth-first order and collects its text, content description, state description, and editable-field hint where available. Apps that do not expose useful accessibility nodes, including some custom-rendered screens, will provide little or no text.
 
 ## Project and build workflow
 

@@ -1,20 +1,22 @@
 package com.fury.screenreader
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
+import android.os.PersistableBundle
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import java.util.Locale
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 
 class ScreenReaderAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var textToSpeech: TextToSpeech? = null
-    private var ttsReady = false
-    private var pendingSpeech: String? = null
     private var debugOverlayEnabled = false
     private var overlayView: NodeBoundsOverlayView? = null
     private var windowManager: WindowManager? = null
@@ -28,15 +30,6 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         debugOverlayEnabled = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
             .getBoolean(PREFERENCE_DEBUG_OVERLAY, false)
 
-        textToSpeech = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                textToSpeech?.setLanguage(Locale.getDefault())
-                ttsReady = true
-                pendingSpeech?.let(::speak)
-                pendingSpeech = null
-            }
-        }
-
         if (debugOverlayEnabled) mainHandler.postDelayed(refreshOverlay, OVERLAY_REFRESH_DELAY_MS)
     }
 
@@ -47,61 +40,77 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {
-        textToSpeech?.stop()
-    }
+    override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
         removeOverlay()
-        textToSpeech?.stop()
-        textToSpeech?.shutdown()
-        textToSpeech = null
         if (activeService === this) activeService = null
         super.onDestroy()
     }
 
-    private fun readCurrentScreen(): ReadRequestResult {
-        val root = rootInActiveWindow ?: run {
-            speak(getString(R.string.no_accessible_text))
-            return ReadRequestResult.NO_ACCESSIBLE_TEXT
+    private fun copyCurrentScreen(): CopyRequestResult {
+        val root = rootForRequestedCopy() ?: run {
+            return CopyRequestResult.NO_ACCESSIBLE_TEXT
         }
         val snapshot = AccessibilityTreeReader.capture(root)
         if (debugOverlayEnabled) showOverlay(snapshot.nodes)
 
-        if (snapshot.spokenText.isBlank()) {
-            speak(getString(R.string.no_accessible_text))
-            return ReadRequestResult.NO_ACCESSIBLE_TEXT
-        }
+        val selectedNodes = ScreenCopyStrategyCatalog.select(snapshot)?.textNodes
+            ?: snapshot.nodes.map(AccessibilityNodeSnapshot::accessibleText)
+        if (selectedNodes.none { it.isNotBlank() }) return CopyRequestResult.NO_ACCESSIBLE_TEXT
 
-        speak(snapshot.spokenText)
-        return ReadRequestResult.SPOKEN
-    }
-
-    private fun speak(text: String) {
-        if (!ttsReady) {
-            pendingSpeech = text
-            return
-        }
-
-        val chunks = splitForSpeech(text, TextToSpeech.getMaxSpeechInputLength())
-        chunks.forEachIndexed { index, chunk ->
-            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            textToSpeech?.speak(chunk, queueMode, null, "$SPEECH_UTTERANCE_ID-$index")
+        return if (copyToClipboard(selectedNodes)) {
+            CopyRequestResult.COPIED
+        } else {
+            CopyRequestResult.CLIPBOARD_UNAVAILABLE
         }
     }
 
-    private fun splitForSpeech(text: String, maxLength: Int): List<String> {
-        val chunks = mutableListOf<String>()
-        var remaining = text.trim()
-        while (remaining.length > maxLength) {
-            val whitespace = remaining.lastIndexOf(' ', maxLength)
-            val splitAt = if (whitespace > 0) whitespace else maxLength
-            chunks += remaining.substring(0, splitAt).trim()
-            remaining = remaining.substring(splitAt).trimStart()
+    private fun rootForRequestedCopy(): AccessibilityNodeInfo? {
+        val activeRoot = rootInActiveWindow
+        val activePackage = activeRoot?.packageName?.toString()
+        if (activeRoot != null && activePackage != SYSTEM_UI_PACKAGE) return activeRoot
+
+        val targetRoot = windows.firstNotNullOfOrNull { window ->
+            val candidate = window.root ?: return@firstNotNullOfOrNull null
+            if (candidate.packageName?.toString() == ScreenCopyStrategyCatalog.BETTER_APP_PACKAGE) {
+                candidate
+            } else {
+                candidate.recycle()
+                null
+            }
         }
-        if (remaining.isNotEmpty()) chunks += remaining
-        return chunks
+        if (targetRoot != null) {
+            activeRoot?.recycle()
+            targetRoot
+        } else {
+            activeRoot
+        }
+    }
+
+    private fun copyToClipboard(textNodes: List<String>): Boolean {
+        val items = textNodes.map(String::trim).filter(String::isNotEmpty)
+        if (items.isEmpty()) return false
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: run {
+            Toast.makeText(this, "Could not access the clipboard.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        val clip = ClipData.newPlainText("Screen text", items.first())
+        items.drop(1).forEach { text -> clip.addItem(ClipData.Item(text)) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        return try {
+            clipboard.setPrimaryClip(clip)
+            Toast.makeText(this, "Screen text copied to clipboard.", Toast.LENGTH_SHORT).show()
+            true
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, "Could not copy screen text.", Toast.LENGTH_SHORT).show()
+            false
+        }
     }
 
     private fun setDebugOverlay(enabled: Boolean) {
@@ -156,9 +165,10 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         runCatching { windowManager?.removeView(view) }
     }
 
-    enum class ReadRequestResult {
-        SPOKEN,
+    enum class CopyRequestResult {
+        COPIED,
         NO_ACCESSIBLE_TEXT,
+        CLIPBOARD_UNAVAILABLE,
         SERVICE_UNAVAILABLE,
     }
 
@@ -166,14 +176,14 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         const val PREFERENCES_NAME = "screen_reader_preferences"
         const val PREFERENCE_DEBUG_OVERLAY = "debug_overlay_enabled"
 
-        private const val SPEECH_UTTERANCE_ID = "screen_reader_current_screen"
         private const val OVERLAY_REFRESH_DELAY_MS = 180L
+        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
 
         @Volatile
         private var activeService: ScreenReaderAccessibilityService? = null
 
-        fun requestReadNow(): ReadRequestResult =
-            activeService?.readCurrentScreen() ?: ReadRequestResult.SERVICE_UNAVAILABLE
+        fun requestCopyNow(): CopyRequestResult =
+            activeService?.copyCurrentScreen() ?: CopyRequestResult.SERVICE_UNAVAILABLE
 
         fun setDebugOverlayEnabled(enabled: Boolean) {
             activeService?.setDebugOverlay(enabled)

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra(EXTRA_SERVICE_NEEDED, false)) {
-            message = "Enable the Screen Reader accessibility service, then try the tile again."
+            message = "Enable the Screen Text Copier accessibility service, then try the tile again."
         }
 
         setContent {
@@ -49,14 +49,14 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    ScreenReaderHome(
+                    ScreenTextCopierHome(
                         serviceEnabled = serviceEnabled,
                         debugOverlayEnabled = debugOverlayEnabled,
                         message = message,
                         onOpenAccessibilitySettings = {
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         },
-                        onReadScreen = ::readScreen,
+                        onCopyScreen = ::copyScreen,
                         onAddTile = ::requestTile,
                         onDebugOverlayChange = ::setDebugOverlay,
                     )
@@ -74,13 +74,16 @@ class MainActivity : ComponentActivity() {
         ).getBoolean(ScreenReaderAccessibilityService.PREFERENCE_DEBUG_OVERLAY, false)
     }
 
-    private fun readScreen() {
-        message = when (ScreenReaderAccessibilityService.requestReadNow()) {
-            ScreenReaderAccessibilityService.ReadRequestResult.SPOKEN -> "Reading the visible accessibility text."
-            ScreenReaderAccessibilityService.ReadRequestResult.NO_ACCESSIBLE_TEXT ->
-                getString(R.string.no_accessible_text)
-            ScreenReaderAccessibilityService.ReadRequestResult.SERVICE_UNAVAILABLE ->
-                "Turn on the Screen Reader accessibility service first."
+    private fun copyScreen() {
+        message = when (ScreenReaderAccessibilityService.requestCopyNow()) {
+            ScreenReaderAccessibilityService.CopyRequestResult.COPIED ->
+                "Screen text copied as separate clipboard items."
+            ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT ->
+                getString(R.string.no_copyable_text)
+            ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE ->
+                "The clipboard is unavailable. Try again."
+            ScreenReaderAccessibilityService.CopyRequestResult.SERVICE_UNAVAILABLE ->
+                "Turn on the Screen Text Copier accessibility service first."
         }
     }
 
@@ -102,25 +105,25 @@ class MainActivity : ComponentActivity() {
 
     private fun requestTile() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            message = "Open Quick Settings, choose Edit, and add the Read screen tile."
+            message = "Open Quick Settings, choose Edit, and add the Copy screen tile."
             return
         }
 
         val statusBar = getSystemService(StatusBarManager::class.java)
         if (statusBar == null) {
-            message = "Open Quick Settings, choose Edit, and add the Read screen tile."
+            message = "Open Quick Settings, choose Edit, and add the Copy screen tile."
             return
         }
 
         statusBar.requestAddTileService(
             ComponentName(this, ReadScreenTileService::class.java),
             getString(R.string.tile_label),
-            Icon.createWithResource(this, R.drawable.ic_read_screen),
+            Icon.createWithResource(this, R.drawable.ic_copy_screen),
             mainExecutor,
         ) { result ->
             message = when (result) {
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Read screen tile added."
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Read screen tile is already added."
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Copy screen tile added."
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Copy screen tile is already added."
                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "Tile was not added. You can add it from Quick Settings edit mode."
                 else -> "Android could not add the tile right now. Try Quick Settings edit mode."
             }
@@ -133,12 +136,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun ScreenReaderHome(
+private fun ScreenTextCopierHome(
     serviceEnabled: Boolean,
     debugOverlayEnabled: Boolean,
     message: String,
     onOpenAccessibilitySettings: () -> Unit,
-    onReadScreen: () -> Unit,
+    onCopyScreen: () -> Unit,
     onAddTile: () -> Unit,
     onDebugOverlayChange: (Boolean) -> Unit,
 ) {
@@ -149,9 +152,9 @@ private fun ScreenReaderHome(
             .padding(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Screen Reader", style = MaterialTheme.typography.headlineMedium)
+        Text("Screen Text Copier", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Read text exposed by the active screen's Android accessibility tree. No OCR is used.",
+            "Copy text exposed by the active screen's Android accessibility tree. No OCR is used.",
             style = MaterialTheme.typography.bodyLarge,
         )
 
@@ -170,7 +173,7 @@ private fun ScreenReaderHome(
                     },
                 )
                 Text(
-                    "Android requires you to turn this service on in Settings. It speaks only when you press Read screen or use the tile.",
+                    "Android requires you to turn this service on in Settings. It copies text only when you press the copy button or use the tile.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
@@ -184,9 +187,9 @@ private fun ScreenReaderHome(
 
         Button(
             modifier = Modifier.fillMaxWidth(),
-            onClick = onReadScreen,
+            onClick = onCopyScreen,
         ) {
-            Text("Read this screen now")
+            Text("Copy this screen now")
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -196,7 +199,11 @@ private fun ScreenReaderHome(
             ) {
                 Text("Quick Settings", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Add the Read screen tile to trigger reading while another app is open.",
+                    "Add the Copy screen tile to copy text while another app is open.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "On Better App's mobile money, Buy Goods, Pochi, and Paybill confirmations, the tile also copies the selected details to the clipboard.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
@@ -236,7 +243,7 @@ private fun ScreenReaderHome(
         }
 
         Text(
-            "Screen text is read on-device and not saved by this app. Speech uses the device's selected text-to-speech engine.",
+            "Screen text is processed on-device and copied only when you request it. The app does not store or send the text.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

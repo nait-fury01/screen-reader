@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Screen Reader"
+rootProject.name = "Screen Text Copier"
 include(":app")
 

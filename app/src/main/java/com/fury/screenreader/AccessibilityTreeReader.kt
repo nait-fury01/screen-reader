@@ -7,44 +7,56 @@ import java.util.ArrayDeque
 
 data class AccessibilityNodeSnapshot(
     val boundsInScreen: Rect,
-    val spokenText: String,
+    val accessibleText: String,
     val className: String,
     val resourceId: String?,
+    val text: String,
+    val parentIndex: Int?,
+    val packageName: String?,
 )
 
 data class AccessibilityScreenSnapshot(
-    val spokenText: String,
     val nodes: List<AccessibilityNodeSnapshot>,
+    val packageName: String?,
 )
 
-/** Reads every node in the active accessibility subtree in depth-first screen order. */
+/** Captures visible nodes in the active accessibility subtree in depth-first screen order. */
 object AccessibilityTreeReader {
     fun capture(root: AccessibilityNodeInfo): AccessibilityScreenSnapshot {
-        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        data class PendingNode(val node: AccessibilityNodeInfo, val parentIndex: Int?)
+
+        val stack = ArrayDeque<PendingNode>()
         val nodes = mutableListOf<AccessibilityNodeSnapshot>()
-        val spokenParts = mutableListOf<String>()
-        stack.addLast(root)
+        val rootPackageName = root.packageName?.toString()
+        stack.addLast(PendingNode(root, null))
 
         while (stack.isNotEmpty()) {
-            val node = stack.removeLast()
+            val (node, parentIndex) = stack.removeLast()
+            var childParentIndex = parentIndex
             try {
                 if (node.isVisibleToUser) {
                     val text = accessibleText(node)
                     val bounds = Rect().also(node::getBoundsInScreen)
                     val className = node.className?.toString().orEmpty()
+                    val index = nodes.size
                     nodes += AccessibilityNodeSnapshot(
                         boundsInScreen = bounds,
-                        spokenText = text,
+                        accessibleText = text,
                         className = className,
                         resourceId = node.viewIdResourceName,
+                        text = node.text?.toString()?.trim().orEmpty(),
+                        parentIndex = parentIndex,
+                        packageName = node.packageName?.toString(),
                     )
-                    if (text.isNotBlank()) spokenParts += text
+                    childParentIndex = index
                 }
 
                 // Keep walking children even when a container itself is not visible;
                 // child visibility is reported independently by some app hierarchies.
                 for (index in node.childCount - 1 downTo 0) {
-                    node.getChild(index)?.let(stack::addLast)
+                    node.getChild(index)?.let { child ->
+                        stack.addLast(PendingNode(child, childParentIndex))
+                    }
                 }
             } finally {
                 node.recycle()
@@ -52,8 +64,8 @@ object AccessibilityTreeReader {
         }
 
         return AccessibilityScreenSnapshot(
-            spokenText = spokenParts.joinToString(separator = ". "),
             nodes = nodes,
+            packageName = rootPackageName,
         )
     }
 
