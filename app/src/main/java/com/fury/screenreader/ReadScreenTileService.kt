@@ -21,6 +21,7 @@ class ReadScreenTileService : TileService() {
         ) {
             ScreenReaderAccessibilityService.CopyRequestResult.COPIED,
             ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT,
+            ScreenReaderAccessibilityService.CopyRequestResult.NO_MATCHING_STRATEGY,
             ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE -> Unit
 
             ScreenReaderAccessibilityService.CopyRequestResult.SERVICE_UNAVAILABLE -> openSetup()

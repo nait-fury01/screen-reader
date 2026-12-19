@@ -81,9 +81,11 @@ class MainActivity : ComponentActivity() {
             )
         ) {
             ScreenReaderAccessibilityService.CopyRequestResult.COPIED ->
-                "Copied separate text items to the clipboard."
+                "Screen text copied to the clipboard."
             ScreenReaderAccessibilityService.CopyRequestResult.NO_ACCESSIBLE_TEXT ->
                 getString(R.string.no_copyable_text)
+            ScreenReaderAccessibilityService.CopyRequestResult.NO_MATCHING_STRATEGY ->
+                "No configured text fields matched this screen. Check Logcat for the node text."
             ScreenReaderAccessibilityService.CopyRequestResult.CLIPBOARD_UNAVAILABLE ->
                 "The clipboard is unavailable. Try again."
             ScreenReaderAccessibilityService.CopyRequestResult.SERVICE_UNAVAILABLE ->
@@ -247,7 +249,7 @@ private fun ScreenTextCopierHome(
         }
 
         Text(
-            "Screen text is processed on-device and copied only when you request it. The app does not store or send the text.",
+            "Screen text is processed on-device and copied only when you request it. Debug builds log accessible and selected text.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

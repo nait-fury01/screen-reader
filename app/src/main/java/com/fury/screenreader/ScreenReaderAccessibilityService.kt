@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityButtonController
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.pm.ApplicationInfo
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -74,15 +75,25 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         val snapshot = AccessibilityTreeReader.capture(root)
         if (debugOverlayEnabled) showOverlay(snapshot.nodes)
 
+        if (isDebuggableBuild()) logAccessibleTextNodes(snapshot)
         val selection = ScreenCopyStrategyCatalog.select(snapshot)
-        val selectedNodes = selection?.textNodes
-            ?: snapshot.nodes.map(AccessibilityNodeSnapshot::accessibleText)
-        val items = selectedNodes.map(String::trim).filter(String::isNotEmpty)
+        val items = selection?.textNodes
+            ?.map(String::trim)
+            ?.filter(String::isNotEmpty)
+            .orEmpty()
         Log.i(
             LOG_TAG,
             "Captured package=$rootPackage visibleNodes=${snapshot.nodes.size} " +
-                "textItems=${items.size} strategy=${selection?.screenType ?: "generic"}",
+                "selectedNodes=${items.size} strategy=${selection?.screenType ?: "none"}",
         )
+        if (selection == null) {
+            Log.w(LOG_TAG, "No configured strategy matched; nothing copied; trigger=${trigger.logName}")
+            return reportCopyResult(
+                trigger,
+                CopyRequestResult.NO_MATCHING_STRATEGY,
+                "No configured text fields matched this screen.",
+            )
+        }
         if (items.isEmpty()) {
             Log.w(LOG_TAG, "No copyable text items; trigger=${trigger.logName}")
             return reportCopyResult(
@@ -92,8 +103,10 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
             )
         }
 
-        if (!copyToClipboard(items)) {
-            Log.e(LOG_TAG, "Clipboard write failed; trigger=${trigger.logName} items=${items.size}")
+        val copiedText = items.joinToString(separator = "\n")
+        if (isDebuggableBuild()) Log.d(LOG_TAG, "Selected clipboard text:\n$copiedText")
+        if (!copyToClipboard(copiedText)) {
+            Log.e(LOG_TAG, "Clipboard write failed; trigger=${trigger.logName} lines=${items.size}")
             return reportCopyResult(
                 trigger,
                 CopyRequestResult.CLIPBOARD_UNAVAILABLE,
@@ -101,13 +114,28 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
             )
         }
 
-        Log.i(LOG_TAG, "Clipboard write succeeded; trigger=${trigger.logName} items=${items.size}")
+        Log.i(LOG_TAG, "Clipboard write succeeded; trigger=${trigger.logName} lines=${items.size}")
         return reportCopyResult(
             trigger,
             CopyRequestResult.COPIED,
-            "Copied ${items.size} text items.",
+            "Screen text copied to clipboard.",
         )
     }
+
+    private fun logAccessibleTextNodes(snapshot: AccessibilityScreenSnapshot) {
+        snapshot.nodes.forEachIndexed { index, node ->
+            if (node.accessibleText.isNotBlank()) {
+                Log.d(
+                    LOG_TAG,
+                    "node[$index] package=${node.packageName} class=${node.className} " +
+                        "id=${node.resourceId ?: "none"} text=${node.accessibleText}",
+                )
+            }
+        }
+    }
+
+    private fun isDebuggableBuild(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     private fun rootForRequestedCopy(): AccessibilityNodeInfo? {
         val activeRoot = rootInActiveWindow
@@ -131,14 +159,13 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun copyToClipboard(textNodes: List<String>): Boolean {
+    private fun copyToClipboard(text: String): Boolean {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: run {
             Log.e(LOG_TAG, "Clipboard service unavailable")
             return false
         }
-        if (textNodes.isEmpty()) return false
-        val clip = ClipData.newPlainText("Screen text", textNodes.first())
-        textNodes.drop(1).forEach { text -> clip.addItem(ClipData.Item(text)) }
+        if (text.isBlank()) return false
+        val clip = ClipData.newPlainText("Screen text", text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             clip.description.extras = PersistableBundle().apply {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
@@ -249,6 +276,7 @@ class ScreenReaderAccessibilityService : AccessibilityService() {
     enum class CopyRequestResult {
         COPIED,
         NO_ACCESSIBLE_TEXT,
+        NO_MATCHING_STRATEGY,
         CLIPBOARD_UNAVAILABLE,
         SERVICE_UNAVAILABLE,
     }

@@ -3,7 +3,7 @@
   <string name="app_name">Screen Text Copier</string>
   <string name="tile_label">Copy screen</string>
   <string name="accessibility_service_description">Copies visible text from the active screen when you press Copy screen, the Accessibility button, or the in-app copy button.</string>
-  <string name="accessibility_service_summary">Copies selected text from the active screen on demand and confirms the result. Text is processed on this device and is not saved by this app.</string>
+  <string name="accessibility_service_summary">Copies selected text from the active screen on demand. Debug builds log accessible and selected text.</string>
   <string name="no_copyable_text">No accessible text was found to copy on this screen.</string>
 </resources>
 

@@ -1,6 +1,6 @@
 package com.fury.screenreader
 
-/** A screen-specific selection of independent clipboard items. */
+/** A screen-specific selection of text nodes in clipboard priority order. */
 data class ScreenCopySelection(
     val screenType: ScreenType,
     val textNodes: List<String>,
